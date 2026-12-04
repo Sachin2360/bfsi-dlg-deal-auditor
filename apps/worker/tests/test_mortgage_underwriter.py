@@ -185,8 +185,8 @@ def test_hard_hold_multi_unit_cre_reroute() -> None:
 def test_hard_hold_low_ocr_confidence() -> None:
     chunks = [
         {
-            "source_id": "HL-2026-8846_valuer_scan",
-            "content": "[REG_STATUS=ACTIVE] [OCR_CONF=0.71] wet stamp ink smudge over FMV digits",
+            "source_id": "HL-2026-8841_valuer_scan",
+            "content": "[REG_STATUS=ACTIVE] [APP_ID=HL-2026-8841] [OCR_CONF=0.71] wet stamp ink smudge over FMV digits",
         }
     ]
     holds = _check_hard_holds(RECORD_8841, chunks)
@@ -196,12 +196,33 @@ def test_hard_hold_low_ocr_confidence() -> None:
 def test_hard_hold_subvention_ban() -> None:
     chunks = [
         {
-            "source_id": "HL-2026-8844_builder_cost_sheet",
-            "content": "[REG_STATUS=ACTIVE] 80:20 DEVELOPER SUBVENTION PLAN - 80% UPFRONT LUMP-SUM DISBURSAL",
+            "source_id": "HL-2026-8841_builder_cost_sheet",
+            "content": "[REG_STATUS=ACTIVE] [APP_ID=HL-2026-8841] 80:20 DEVELOPER SUBVENTION PLAN - 80% UPFRONT LUMP-SUM DISBURSAL",
         }
     ]
     holds = _check_hard_holds(RECORD_8841, chunks)
     assert any(h.code == HOLD_SUBVENTION_BAN for h in holds)
+
+
+def test_foreign_app_chunks_do_not_trigger_holds() -> None:
+    chunks = [
+        {
+            "source_id": "HL-2026-8844_builder_cost_sheet",
+            "content": "[REG_STATUS=ACTIVE] [APP_ID=HL-2026-8844] 80:20 DEVELOPER SUBVENTION PLAN",
+        },
+        {
+            "source_id": "HL-2026-8846_valuer_scan",
+            "content": "[REG_STATUS=ACTIVE] [APP_ID=HL-2026-8846] [OCR_CONF=0.71] ink smudge",
+        },
+    ]
+    assert _check_hard_holds(RECORD_8841, chunks) == []
+    own = [
+        {
+            "source_id": "HL-2026-8841_valuer_scan",
+            "content": "[REG_STATUS=ACTIVE] [OCR_CONF=0.95] FMV INR 15,200,000",
+        }
+    ]
+    assert _check_hard_holds(RECORD_8841, own) == []
 
 
 def test_withdrawn_regulatory_chunk_ignored() -> None:

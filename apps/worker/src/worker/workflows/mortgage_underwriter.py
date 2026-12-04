@@ -157,6 +157,14 @@ def _active_chunks(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _check_hard_holds(
     record: dict[str, Any], case_chunks: list[dict[str, Any]]
 ) -> list[HardHold]:
+    app_id = str(record.get("app_id", ""))
+    app_id_compact = app_id.replace("-", "")
+    own_chunks = [
+        c
+        for c in _active_chunks(case_chunks)
+        if app_id in str(c.get("source_id", "")) + str(c.get("content", ""))
+        or app_id_compact in str(c.get("source_id", "")) + str(c.get("content", ""))
+    ]
     holds: list[HardHold] = []
     if record.get("rera_status") == "LAPSED_NOTICE":
         holds.append(
@@ -178,7 +186,7 @@ def _check_hard_holds(
                 ),
             )
         )
-    for chunk in _active_chunks(case_chunks):
+    for chunk in own_chunks:
         source_id = str(chunk.get("source_id", ""))
         content = str(chunk.get("content", ""))
         if source_id.endswith("valuer_scan"):
