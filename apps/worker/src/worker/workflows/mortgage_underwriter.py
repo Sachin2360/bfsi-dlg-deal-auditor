@@ -1,3 +1,4 @@
+import json
 import math
 import re
 from datetime import timedelta
@@ -282,8 +283,21 @@ def _resulting_ratios(
 
 
 def _unwrap_tool_result(response: Any) -> Any:
-    if isinstance(response, dict) and set(response.keys()) == {"result"}:
+    if not isinstance(response, dict):
+        return response
+    if "structuredContent" in response:
+        return _unwrap_tool_result(response["structuredContent"])
+    if set(response.keys()) == {"result"}:
         return response["result"]
+    content = response.get("content")
+    if isinstance(content, list):
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "text":
+                try:
+                    parsed = json.loads(block.get("text", ""))
+                except (TypeError, ValueError):
+                    continue
+                return _unwrap_tool_result(parsed)
     return response
 
 

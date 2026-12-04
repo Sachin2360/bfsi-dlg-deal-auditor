@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import timedelta
 
 import pytest
@@ -19,6 +20,7 @@ from worker.workflows.mortgage_underwriter import (
     _foir_cap_loan,
     _max_foir_for_cibil,
     _scrub_pii,
+    _unwrap_tool_result,
 )
 
 WORKFLOW_EXECUTION_TIMEOUT = timedelta(seconds=10)
@@ -210,6 +212,21 @@ def test_withdrawn_regulatory_chunk_ignored() -> None:
 
 def test_foir_cap_loan_zero_when_no_headroom() -> None:
     assert _foir_cap_loan(100000, 60000, 50.0, 8.5, 240) == 0
+
+
+def test_unwrap_tool_result_handles_connector_gateway_shapes() -> None:
+    assert _unwrap_tool_result({"result": {"a": 1}}) == {"a": 1}
+    assert _unwrap_tool_result({"structuredContent": {"result": [1, 2]}}) == [1, 2]
+    mcp_text = (
+        '{"content": [{"type": "text", "text": "{\\"result\\": {\\"app_id\\": \\"HL-2026-8841\\"}}"}],'
+        ' "structuredContent": {"result": {"app_id": "HL-2026-8841"}}}'
+    )
+    assert _unwrap_tool_result(json.loads(mcp_text)) == {"app_id": "HL-2026-8841"}
+    text_only = {
+        "content": [{"type": "text", "text": json.dumps({"result": [1, 2, 3]})}]
+    }
+    assert _unwrap_tool_result(text_only) == [1, 2, 3]
+    assert _unwrap_tool_result({"other": 1}) == {"other": 1}
 
 
 async def _run_workflow(
